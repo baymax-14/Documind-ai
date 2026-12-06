@@ -25,3 +25,7 @@ dist-ssr
 
 # Impeccable live-server runtime state (pid, port, local auth token)
 .impeccable/live/
+
+# Generated design-QA output
+.taste-skill/
+.impeccable/hook.cache.json

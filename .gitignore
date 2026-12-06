@@ -43,3 +43,8 @@ local_data/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Local tool state and vendored agent skills
+.impeccable/hook.cache.json
+*.local.json
+.agents/
