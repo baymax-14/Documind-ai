@@ -10,6 +10,7 @@ from sqlalchemy.orm import selectinload
 from app.core.errors import NotFoundError, AuthorizationError
 from app.core.security import get_current_user, AuthenticatedUser
 from app.db.session import get_db
+from app.models.citation import Citation
 from app.models.conversation import Conversation, Message
 from app.schemas.chat import ConversationResponse
 

@@ -23,7 +23,6 @@
   <img src="https://img.shields.io/badge/FastAPI-0.111-009688?style=flat-square&logo=fastapi&logoColor=white" alt="FastAPI" />
   <img src="https://img.shields.io/badge/PostgreSQL-16-4169E1?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL" />
   <img src="https://img.shields.io/badge/Qdrant-v1.9-DC2626?style=flat-square&logo=qdrant&logoColor=white" alt="Qdrant" />
-  <img src="https://img.shields.io/badge/Redis-7.0-DC382D?style=flat-square&logo=redis&logoColor=white" alt="Redis 7" />
   <img src="https://img.shields.io/badge/WebGPU-Qwen_2.5-0052FF?style=flat-square" alt="WebGPU" />
   <img src="https://img.shields.io/badge/Docker-Ready-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker" />
   <img src="https://img.shields.io/badge/Tests-146%20Passing-059669?style=flat-square" alt="146 Passing Tests" />
@@ -132,11 +131,9 @@ flowchart TD
   subgraph Storage ["Enterprise Infrastructure"]
     PG[("PostgreSQL 16 (Relational & Auth)")]
     Qdrant[("Qdrant Vector DB (Hybrid Chunks)")]
-    Redis[("Redis 7 (Rate Limiting & Tasks)")]
     
     API <--> PG
     Hybrid <--> Qdrant
-    API <--> Redis
   end
 ```
 
@@ -188,14 +185,13 @@ DocuMind AI combines a local-first browser runtime with an enterprise hybrid ret
 - **Data Validation & Settings**: [Pydantic v2](https://docs.pydantic.dev/) and `pydantic-settings` for type validation and environment loading.
 - **Server-Side Document Parsers**: [PyMuPDF](https://pymupdf.readthedocs.io/) (`fitz`) for server PDF extraction and [python-docx](https://python-docx.readthedocs.io/) for Word files.
 - **HTTP Client**: [HTTPX](https://www.python-httpx.org/) for async non-blocking external requests and health probing.
-- **Security & Tokens**: [python-jose](https://github.com/mpdavis/python-jose) (JWT cryptographic verification) and [passlib](https://passlib.readthedocs.io/) (bcrypt password hashing).
+- **Authentication**: none yet. In development the server trusts an `X-User-Id` header; with `ENVIRONMENT=production` it refuses every request until real sign-in is added.
 
 ### 7. Databases, ORM & Caching
 - **Relational Database**: [PostgreSQL 16](https://www.postgresql.org/) for relational tenant storage, document records, and conversation history.
 - **Asynchronous ORM**: [SQLAlchemy 2.0](https://www.sqlalchemy.org/) with async engine via [asyncpg](https://github.com/MagicStack/asyncpg).
 - **Schema Migrations**: [Alembic](https://alembic.sqlalchemy.org/) for version-controlled, reproducible database schema migrations.
 - **Vector Database**: [Qdrant v1.9](https://qdrant.tech/) for scalable vector embeddings, payload filtering, and tenant isolation.
-- **In-Memory Cache & Broker**: [Redis 7](https://redis.io/) for session caching, rate limiting, and background task queues.
 
 ### 8. DevOps, Testing & Quality Assurance
 - **Containerization**: [Docker](https://www.docker.com/) and [Docker Compose](https://docs.docker.com/compose/) defining multi-container orchestration across services.
@@ -229,7 +225,7 @@ Open [http://localhost:5173](http://localhost:5173) in your browser.
 
 ### Option 2: Run Full Stack with Docker Compose
 
-Run the complete platform (PostgreSQL, Redis, Qdrant, and FastAPI Backend):
+Run the complete platform (PostgreSQL, Qdrant, and FastAPI Backend):
 
 ```bash
 # From the repository root:
@@ -241,7 +237,6 @@ Services started:
 - **Interactive Swagger Docs**: [http://localhost:8000/api/v1/docs](http://localhost:8000/api/v1/docs)
 - **Qdrant Vector DB UI**: [http://localhost:6333/dashboard](http://localhost:6333/dashboard)
 - **PostgreSQL**: `localhost:5432` (db: `documind_db`)
-- **Redis**: `localhost:6379`
 
 Now launch the frontend to connect:
 ```bash
@@ -257,7 +252,7 @@ If developing on the FastAPI backend directly:
 
 ```bash
 # 1. Start required infrastructure containers
-docker compose up -d postgres redis qdrant
+docker compose up -d postgres qdrant
 
 # 2. Navigate to backend directory
 cd backend
@@ -291,8 +286,8 @@ The backend provides a RESTful API compliant with OpenAPI v3 standards:
 | `DELETE` | `/api/v1/documents/{id}` | Soft-delete document and purge stored bytes |
 | `GET` | `/api/v1/documents/{id}/content` | Retrieve extracted document chunks and locators |
 | `POST` | `/api/v1/chat` | PaperQA-grounded retrieval & Q&A with citations |
-| `GET` | `/api/v1/chat/conversations` | List conversation threads |
-| `GET` | `/api/v1/chat/conversations/{id}` | Retrieve conversation message history |
+| `GET` | `/api/v1/conversations` | List conversation threads |
+| `GET` | `/api/v1/conversations/{id}` | Retrieve conversation message history |
 | `GET` | `/api/v1/citations/{citation_id}` | Resolve citation to exact source chunk & page |
 
 Interactive documentation is available at `/api/v1/docs` when the backend is running.
@@ -342,7 +337,7 @@ Documind-ai/
 │   │   └── landing.css        # Front page styles (Instrument Sheet)
 │   ├── tests/                 # Frontend node:test suite (146 tests across 29 suites)
 │   └── package.json           # Frontend dependencies & scripts
-├── docker-compose.yml         # Multi-container orchestration (PostgreSQL, Redis, Qdrant, Backend)
+├── docker-compose.yml         # Multi-container orchestration (PostgreSQL, Qdrant, Backend)
 └── README.md                  # Project documentation
 ```
 

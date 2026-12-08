@@ -1,6 +1,5 @@
 """Application configuration via Pydantic Settings."""
 
-import os
 from typing import List, Union
 from pydantic import AnyHttpUrl, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -19,8 +18,6 @@ class Settings(BaseSettings):
     VERSION: str = "0.1.0"
     API_V1_STR: str = "/api/v1"
     ENVIRONMENT: str = "development"
-    DEBUG: bool = True
-    SECRET_KEY: str = "dev-insecure-secret-key-change-in-production-12345678"
 
     # CORS
     ALLOWED_ORIGINS: Union[str, List[str]] = [
@@ -43,7 +40,6 @@ class Settings(BaseSettings):
     DB_ECHO: bool = False
 
     # Storage
-    STORAGE_BACKEND: str = "local"  # "local" or "s3"
     LOCAL_STORAGE_DIR: str = "./storage"
     MAX_UPLOAD_SIZE_MB: int = 25
     ALLOWED_EXTENSIONS: List[str] = ["pdf", "docx", "txt"]
@@ -62,8 +58,6 @@ class Settings(BaseSettings):
             return f"http://{self.QDRANT_HOST}:{self.QDRANT_PORT}"
         return self.QDRANT_URL
 
-    # Redis
-    REDIS_URL: str = "redis://localhost:6379/0"
 
 
 settings = Settings()

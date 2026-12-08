@@ -8,12 +8,12 @@ FastAPI + PostgreSQL + Qdrant backend for the PaperQA-inspired document intellig
 
 ### Prerequisites
 - **Python 3.11+** installed on your system.
-- **Docker & Docker Compose** (for PostgreSQL, Redis, and Qdrant services).
+- **Docker & Docker Compose** (for PostgreSQL and Qdrant services).
 
-### Step 1: Start Infrastructure (PostgreSQL, Redis, Qdrant)
+### Step 1: Start Infrastructure (PostgreSQL, Qdrant)
 From the repository root (`Documind-ai/`):
 ```bash
-docker compose up -d postgres redis qdrant
+docker compose up -d postgres qdrant
 ```
 
 ### Step 2: Set Up Python Virtual Environment
@@ -52,8 +52,8 @@ uvicorn app.main:app --reload --port 8000
 | `DELETE`| `/api/v1/documents/{id}` | Soft-delete document and purge private stored bytes |
 | `GET` | `/api/v1/documents/{id}/content` | Retrieve extracted document chunks & page locators |
 | `POST`| `/api/v1/chat` | PaperQA-grounded retrieval & question-answering with citations |
-| `GET` | `/api/v1/chat/conversations` | List user conversation threads |
-| `GET` | `/api/v1/chat/conversations/{id}`| Retrieve messages and citation references |
+| `GET` | `/api/v1/conversations` | List user conversation threads |
+| `GET` | `/api/v1/conversations/{id}`| Retrieve messages and citation references |
 | `GET` | `/api/v1/citations/{citation_id}`| Resolve citation to source document chunk & locator |
 
 ---

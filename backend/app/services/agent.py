@@ -14,7 +14,7 @@ from app.core.logging import logger
 from app.models.conversation import Conversation, Message, MessageRole, MessageStatus
 from app.models.citation import EvidenceReference, Citation, CitationValidationStatus
 from app.models.chunk import DocumentChunk
-from app.models.document import Document
+from app.models.document import Document, DocumentStatus
 from app.schemas.chat import ChatResponse, CitationSummary
 from app.schemas.citation import EvidenceObject
 from app.services.retrieval import get_retrieval_service, content_terms
@@ -87,7 +87,7 @@ class GroundedChatAgent:
                 .join(Document, DocumentChunk.document_id == Document.id)
                 .where(
                     Document.owner_id == owner_id,
-                    Document.status != "deleted",
+                    Document.status != DocumentStatus.DELETED,
                 )
             )
             if document_ids:

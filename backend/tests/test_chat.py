@@ -38,6 +38,11 @@ async def test_chat_e2e_grounded_qa(client: AsyncClient):
     assert cit_data["validation_status"] == "verified"
     assert "Page" in cit_data["source_locator"] or "Doc" in cit_data["source_locator"]
 
+    # 4. The saved conversation opens (this route used to crash with a NameError)
+    conv_res = await client.get(f"/api/v1/conversations/{data['conversation_id']}")
+    assert conv_res.status_code == 200
+    assert len(conv_res.json()["messages"]) == 2
+
 
 @pytest.mark.asyncio
 async def test_chat_abstention_when_unsupported(client: AsyncClient):

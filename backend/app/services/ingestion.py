@@ -15,7 +15,7 @@ from app.models.job import ProcessingJob, JobStatus
 from app.models.chunk import DocumentChunk
 from app.services.parser import get_parser
 from app.services.chunker import SemanticChunker
-from app.services.storage import StorageEngine
+from app.services.storage import LocalStorage
 from app.services.retrieval import get_retrieval_service
 
 
@@ -30,7 +30,7 @@ class IngestionService:
         self,
         document_id: uuid.UUID,
         db: AsyncSession,
-        storage: StorageEngine,
+        storage: LocalStorage,
     ) -> Document:
         """Executes end-to-end ingestion pipeline for a document."""
         # 1. Fetch document and processing job
@@ -66,7 +66,7 @@ class IngestionService:
 
         try:
             # 2. Read raw file bytes
-            content = await storage.read_file(document.storage_key)
+            content = await storage.get_file(document.storage_key)
 
             # 3. Parse document
             parser = get_parser(document.mime_type, document.filename)
@@ -127,9 +127,11 @@ class IngestionService:
             return document
 
         except Exception as exc:
+            # A failed flush leaves the session unusable; reset it so the FAILED status can be saved.
+            await db.rollback()
             logger.error(
                 "ingestion.failed",
-                document_id=str(document.id),
+                document_id=str(document_id),  # document is expired after rollback
                 error=str(exc),
             )
             document.status = DocumentStatus.FAILED

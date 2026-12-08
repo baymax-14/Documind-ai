@@ -3,38 +3,13 @@
 Enforces zero path traversal, private tenant isolation, and checksums.
 """
 
-import abc
-import hashlib
-import os
 import aiofiles
 from pathlib import Path
-from typing import BinaryIO, Tuple
 from app.core.config import settings
 from app.core.errors import AppError, NotFoundError
 
 
-class BaseStorage(abc.ABC):
-    @abc.abstractmethod
-    async def save_file(self, file_bytes: bytes, storage_key: str) -> str:
-        """Saves file bytes and returns storage key."""
-        pass
-
-    @abc.abstractmethod
-    async def get_file(self, storage_key: str) -> bytes:
-        """Retrieves file bytes by storage key."""
-        pass
-
-    async def read_file(self, storage_key: str) -> bytes:
-        """Alias for get_file."""
-        return await self.get_file(storage_key)
-
-    @abc.abstractmethod
-    async def delete_file(self, storage_key: str) -> bool:
-        """Deletes file by storage key."""
-        pass
-
-
-class LocalStorage(BaseStorage):
+class LocalStorage:
     def __init__(self, base_dir: str = settings.LOCAL_STORAGE_DIR):
         self.base_dir = Path(base_dir).resolve()
         self.base_dir.mkdir(parents=True, exist_ok=True)
@@ -71,10 +46,6 @@ class LocalStorage(BaseStorage):
         return False
 
 
-# Type aliases
-StorageEngine = BaseStorage
-
-
-def get_storage() -> BaseStorage:
+def get_storage() -> LocalStorage:
     """Factory returning configured storage engine."""
     return LocalStorage()

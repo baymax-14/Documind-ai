@@ -1,12 +1,15 @@
-"""Authentication and authorization dependencies.
+"""Authentication dependencies.
 
-Supports JWT verification or development mock subject extraction.
+Development only: the user is taken from the X-User-Id header, unverified.
+There is no real login yet, so production refuses every request.
 """
 
 from typing import Optional
 from uuid import UUID, uuid5, NAMESPACE_DNS
 from fastapi import Header, HTTPException, status, Depends
 from pydantic import BaseModel
+
+from app.core.config import settings
 
 
 class AuthenticatedUser(BaseModel):
@@ -18,13 +21,14 @@ class AuthenticatedUser(BaseModel):
 
 async def get_current_user(
     x_user_id: Optional[str] = Header(None, description="Mock/Dev user subject header"),
-    authorization: Optional[str] = Header(None, description="Bearer token"),
 ) -> AuthenticatedUser:
-    """Extracts authenticated user from token or dev header.
-    
-    In development, if no header is provided, defaults to a stable demo user.
-    In production, verifies Bearer JWT token against SECRET_KEY.
-    """
+    """Returns the dev user named by X-User-Id, or a stable demo user."""
+    # The header is not verified: anyone could claim any user, so fail closed.
+    if settings.ENVIRONMENT == "production":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication is not configured for production.",
+        )
     subject = x_user_id or "demo-user-sub-12345"
     
     # Generate deterministic UUID from subject string for stable dev testing

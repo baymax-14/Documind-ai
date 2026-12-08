@@ -1,25 +1,20 @@
-"""Production Observability, Rate Limiting & Token Governance (Phase 13).
-
-Provides in-memory sliding window rate limiting, token governance,
-bounded agent iteration enforcement (k <= 3), and privacy-preserving audit logging.
-"""
+"""In-memory sliding window rate limiting."""
 
 import time
-from typing import Dict, List, Tuple, Optional, Union, Any
-from uuid import UUID
+from typing import Dict, List, Tuple, Optional
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
-from app.core.logging import logger
 
 
 class SlidingWindowRateLimiter:
-    """In-memory sliding window rate limiter per client/tenant identifier."""
+    """In-memory sliding window rate limiter per client IP."""
 
     def __init__(self, default_limit: int = 60, window_seconds: int = 60):
         self.default_limit = default_limit
         self.window_seconds = window_seconds
         self._history: Dict[str, List[float]] = {}
+        self._last_sweep = time.time()
 
     def check_rate_limit(
         self, client_id: str, limit: Optional[int] = None
@@ -33,9 +28,12 @@ class SlidingWindowRateLimiter:
         max_limit = limit if limit is not None else self.default_limit
         cutoff = now - self.window_seconds
 
-        timestamps = self._history.setdefault(client_id, [])
-        # Prune old timestamps outside the window
-        timestamps = [t for t in timestamps if t > cutoff]
+        # Once per window, forget clients with no recent requests so the map cannot grow forever
+        if now - self._last_sweep > self.window_seconds:
+            self._history = {k: v for k, v in self._history.items() if v and v[-1] > cutoff}
+            self._last_sweep = now
+
+        timestamps = [t for t in self._history.get(client_id, []) if t > cutoff]
         self._history[client_id] = timestamps
 
         current_count = len(timestamps)
@@ -53,44 +51,9 @@ class SlidingWindowRateLimiter:
         timestamps.append(now)
         return True, remaining - 1, max(1, reset_after)
 
-    def reset(self, client_id: Optional[str] = None):
-        """Reset history for a client or all clients."""
-        if client_id:
-            self._history.pop(client_id, None)
-        else:
-            self._history.clear()
-
 
 # Global rate limiter instance
 global_rate_limiter = SlidingWindowRateLimiter(default_limit=60, window_seconds=60)
-
-
-def emit_privacy_audit_log(
-    event_type: str,
-    tenant_id: Union[str, UUID],
-    document_id: Optional[Union[str, UUID]] = None,
-    chunk_count: int = 0,
-    tokens_estimated: int = 0,
-    latency_ms: float = 0.0,
-    status: str = "success",
-) -> Dict[str, Any]:
-    """Emit a privacy-preserving structured audit log entry.
-
-    STRICT GUARANTEE: Zero raw document text or prompt contents are emitted.
-    """
-    audit_record = {
-        "event_type": event_type,
-        "tenant_id": str(tenant_id),
-        "document_id": str(document_id) if document_id else None,
-        "chunk_count": chunk_count,
-        "tokens_estimated": tokens_estimated,
-        "latency_ms": round(latency_ms, 2),
-        "status": status,
-        "raw_text_omitted": True,
-        "privacy_guarantee": "ZERO_DOCUMENT_LEAKAGE",
-    }
-    logger.info(f"Audit event: {event_type}", extra={"props": audit_record})
-    return audit_record
 
 
 class RateLimitMiddleware(BaseHTTPMiddleware):
@@ -102,16 +65,15 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         if any(exempt in path for exempt in ("/health", "/docs", "/openapi.json", "/redoc")):
             return await call_next(request)
 
-        # Extract client IP or tenant header
+        # Key by client IP only: a client-chosen header would let anyone reset their own limit.
+        # shortcut: behind a reverse proxy every client shares the proxy's IP, trust X-Forwarded-For from it then
         client_ip = request.client.host if request.client else "127.0.0.1"
-        tenant_header = request.headers.get("X-Tenant-ID", client_ip)
 
         # Stricter rate limits for generative endpoints
-        path = request.url.path
         limit = 20 if "/chat" in path or "/workflows" in path else 60
 
         is_allowed, remaining, reset_after = global_rate_limiter.check_rate_limit(
-            tenant_header, limit=limit
+            client_ip, limit=limit
         )
 
         if not is_allowed:

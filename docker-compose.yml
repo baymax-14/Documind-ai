@@ -17,20 +17,6 @@ services:
       timeout: 5s
       retries: 5
 
-  redis:
-    image: redis:7-alpine
-    container_name: documind_redis
-    restart: unless-stopped
-    ports:
-      - "6379:6379"
-    volumes:
-      - redis_data:/data
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 5
-
   qdrant:
     image: qdrant/qdrant:v1.9.4
     container_name: documind_qdrant
@@ -50,11 +36,9 @@ services:
     environment:
       - ENVIRONMENT=development
       - DATABASE_URL=postgresql+asyncpg://postgres:postgres@postgres:5432/documind_db
-      - REDIS_URL=redis://redis:6379/0
       - QDRANT_HOST=qdrant
       - QDRANT_PORT=6333
       - QDRANT_URL=http://qdrant:6333
-      - STORAGE_BACKEND=local
       - LOCAL_STORAGE_DIR=/app/storage
     ports:
       - "8000:8000"
@@ -64,13 +48,10 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      redis:
-        condition: service_healthy
       qdrant:
         condition: service_started
 
 volumes:
   postgres_data:
-  redis_data:
   qdrant_data:
   backend_storage:

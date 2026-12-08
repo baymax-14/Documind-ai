@@ -4,7 +4,7 @@ import hashlib
 import uuid
 from typing import List
 from fastapi import APIRouter, Depends, UploadFile, File, status
-from sqlalchemy import select, and_
+from sqlalchemy import select, and_, delete
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -12,6 +12,7 @@ from app.core.config import settings
 from app.core.errors import NotFoundError, ValidationError, QuotaExceededError, AuthorizationError
 from app.core.security import get_current_user, AuthenticatedUser
 from app.db.session import get_db
+from app.models.chunk import DocumentChunk
 from app.models.document import Document, DocumentStatus
 from app.models.job import ProcessingJob, JobStatus
 from app.schemas.document import DocumentResponse, DocumentContentResponse, ChunkSummary
@@ -20,6 +21,17 @@ from app.services.ingestion import get_ingestion_service
 from app.services.retrieval import get_retrieval_service
 
 router = APIRouter(prefix="/documents", tags=["documents"])
+
+
+async def _owned_doc(db: AsyncSession, document_id: uuid.UUID, user: AuthenticatedUser, *options) -> Document:
+    """Loads a live document, or raises 404 if missing/deleted and 403 if owned by someone else."""
+    result = await db.execute(select(Document).options(*options).where(Document.id == document_id))
+    doc = result.scalar_one_or_none()
+    if not doc or doc.status == DocumentStatus.DELETED:
+        raise NotFoundError("Document", document_id)
+    if doc.owner_id != user.id:
+        raise AuthorizationError("You do not have permission to access this document.")
+    return doc
 
 
 @router.post("", response_model=DocumentResponse, status_code=status.HTTP_201_CREATED)
@@ -130,14 +142,7 @@ async def get_document(
     current_user: AuthenticatedUser = Depends(get_current_user),
 ):
     """Retrieves document metadata by ID with ownership enforcement."""
-    stmt = select(Document).where(Document.id == document_id)
-    result = await db.execute(stmt)
-    doc = result.scalar_one_or_none()
-
-    if not doc or doc.status == DocumentStatus.DELETED:
-        raise NotFoundError("Document", document_id)
-    if doc.owner_id != current_user.id:
-        raise AuthorizationError("You do not have permission to view this document.")
+    doc = await _owned_doc(db, document_id, current_user)
 
     return doc
 
@@ -149,26 +154,16 @@ async def delete_document(
     current_user: AuthenticatedUser = Depends(get_current_user),
 ):
     """Soft-deletes document, purges vector index, and removes original stored file bytes."""
-    stmt = select(Document).where(Document.id == document_id)
-    result = await db.execute(stmt)
-    doc = result.scalar_one_or_none()
+    doc = await _owned_doc(db, document_id, current_user)
 
-    if not doc or doc.status == DocumentStatus.DELETED:
-        raise NotFoundError("Document", document_id)
-    if doc.owner_id != current_user.id:
-        raise AuthorizationError("You do not have permission to delete this document.")
-
+    # Drop the extracted text too, then commit before removing the file and index,
+    # so a failed commit never leaves a "ready" document with no file behind it.
     doc.status = DocumentStatus.DELETED
-
-    # Delete storage file
-    storage = get_storage()
-    await storage.delete_file(doc.storage_key)
-
-    # Purge from hybrid retrieval index
-    retrieval_service = get_retrieval_service()
-    retrieval_service.delete_document_index(document_id)
-
+    await db.execute(delete(DocumentChunk).where(DocumentChunk.document_id == document_id))
     await db.commit()
+
+    await get_storage().delete_file(doc.storage_key)
+    get_retrieval_service().delete_document_index(document_id)
     return None
 
 
@@ -179,18 +174,7 @@ async def get_document_content(
     current_user: AuthenticatedUser = Depends(get_current_user),
 ):
     """Retrieves extracted document text chunks and provenance locators."""
-    stmt = (
-        select(Document)
-        .options(selectinload(Document.chunks))
-        .where(Document.id == document_id)
-    )
-    result = await db.execute(stmt)
-    doc = result.scalar_one_or_none()
-
-    if not doc or doc.status == DocumentStatus.DELETED:
-        raise NotFoundError("Document", document_id)
-    if doc.owner_id != current_user.id:
-        raise AuthorizationError("You do not have permission to view this document content.")
+    doc = await _owned_doc(db, document_id, current_user, selectinload(Document.chunks))
 
     chunks = sorted(doc.chunks, key=lambda c: c.chunk_index)
     return DocumentContentResponse(
@@ -209,14 +193,7 @@ async def reprocess_document(
     current_user: AuthenticatedUser = Depends(get_current_user),
 ):
     """Re-runs the document ingestion pipeline with the latest parser and chunker."""
-    stmt = select(Document).where(Document.id == document_id)
-    result = await db.execute(stmt)
-    doc = result.scalar_one_or_none()
-
-    if not doc or doc.status == DocumentStatus.DELETED:
-        raise NotFoundError("Document", document_id)
-    if doc.owner_id != current_user.id:
-        raise AuthorizationError("You do not have permission to reprocess this document.")
+    doc = await _owned_doc(db, document_id, current_user)
 
     storage = get_storage()
     ingestion_service = get_ingestion_service()

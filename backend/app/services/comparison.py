@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
 import re
-from app.models.document import Document
+from app.models.document import Document, DocumentStatus
 from app.models.chunk import DocumentChunk as Chunk
 from app.schemas.workflow import (
     CompareResponse,
@@ -68,7 +68,7 @@ class CrossDocumentComparisonService:
         # Verify tenant owns all requested documents
         doc_stmt = select(Document).where(
             Document.id.in_(document_ids),
-            Document.owner_id == owner_id,
+            Document.owner_id == owner_id, Document.status != DocumentStatus.DELETED,
         )
         doc_result = await db.execute(doc_stmt)
         docs = doc_result.scalars().all()
@@ -163,7 +163,7 @@ class CrossDocumentComparisonService:
         owner_id: UUID,
         document_id: UUID,
     ) -> SummarizeResponse:
-        doc_stmt = select(Document).where(Document.id == document_id, Document.owner_id == owner_id)
+        doc_stmt = select(Document).where(Document.id == document_id, Document.owner_id == owner_id, Document.status != DocumentStatus.DELETED)
         doc_res = await db.execute(doc_stmt)
         doc = doc_res.scalar_one_or_none()
         if not doc:
@@ -205,7 +205,7 @@ class CrossDocumentComparisonService:
         document_id: UUID,
         schema_id: str = "RESEARCH_PAPER",
     ) -> ExtractResponse:
-        doc_stmt = select(Document).where(Document.id == document_id, Document.owner_id == owner_id)
+        doc_stmt = select(Document).where(Document.id == document_id, Document.owner_id == owner_id, Document.status != DocumentStatus.DELETED)
         doc_res = await db.execute(doc_stmt)
         doc = doc_res.scalar_one_or_none()
         if not doc:
@@ -292,7 +292,7 @@ class CrossDocumentComparisonService:
     ) -> TableAnalysisResponse:
         doc_stmt = select(Document).where(
             Document.id.in_(document_ids),
-            Document.owner_id == owner_id,
+            Document.owner_id == owner_id, Document.status != DocumentStatus.DELETED,
         )
         doc_res = await db.execute(doc_stmt)
         docs = {d.id: d for d in doc_res.scalars().all()}

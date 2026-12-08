@@ -4,7 +4,7 @@
 
 DocuMind AI operates in two complementary deployment modes:
 1. **Local-First Browser Mode**: In-browser client-side WebAssembly extraction (`pdfjs-dist`, `mammoth`), IndexedDB persistence, on-device `Qwen2.5-0.5B-Instruct` WebGPU runtime, and zero telemetry evidence preview.
-2. **Enterprise Server Mode**: Multi-tenant FastAPI backend with PostgreSQL 16 (metadata, conversations, verifiable citations), Qdrant 1.9+ (hybrid 384-d dense embeddings + BM25 okapi search with Reciprocal Rank Fusion), Redis 7 (task queuing), and PaperQA-grounded agent workflows.
+2. **Enterprise Server Mode**: Multi-tenant FastAPI backend with PostgreSQL 16 (metadata, conversations, verifiable citations), Qdrant 1.9+ (hybrid 384-d dense embeddings + BM25 okapi search with Reciprocal Rank Fusion), and PaperQA-grounded agent workflows.
 
 ---
 
@@ -16,10 +16,8 @@ Configure the following variables in `.env` or production orchestrator secrets:
 |---|---|---|
 | `ENVIRONMENT` | `development` | Deployment environment (`development` / `production`) |
 | `DATABASE_URL` | `postgresql+asyncpg://postgres:postgres@localhost:5432/documind_db` | Async PostgreSQL connection string |
-| `REDIS_URL` | `redis://localhost:6379/0` | Redis broker connection string |
 | `QDRANT_HOST` | `localhost` | Qdrant vector database hostname |
 | `QDRANT_PORT` | `6333` | Qdrant HTTP API port |
-| `STORAGE_BACKEND` | `local` | Document binary store (`local` or `s3`) |
 | `LOCAL_STORAGE_DIR` | `./storage` | Directory for uploaded file binaries |
 | `ALLOWED_ORIGINS` | `["http://localhost:5173", "http://localhost:3000"]` | CORS origin whitelist |
 | `API_V1_STR` | `/api/v1` | API version prefix |
@@ -30,7 +28,7 @@ Configure the following variables in `.env` or production orchestrator secrets:
 
 ### Launch Services with Docker Compose
 ```bash
-# Build and launch PostgreSQL, Redis, Qdrant, and FastAPI Backend in background
+# Build and launch PostgreSQL, Qdrant, and FastAPI Backend in background
 docker compose up -d --build
 
 # Verify container health

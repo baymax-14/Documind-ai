@@ -45,6 +45,10 @@ async def test_upload_and_list_documents(client: AsyncClient):
     after_del = await client.get(f"/api/v1/documents/{doc_id}")
     assert after_del.status_code == 404
 
+    # Its text must not be reachable through the workflow endpoints either
+    summary_after_del = await client.post("/api/v1/workflows/summarize", json={"document_id": doc_id})
+    assert summary_after_del.status_code == 404
+
 
 @pytest.mark.asyncio
 async def test_upload_validation_rejects_unsupported(client: AsyncClient):
@@ -63,3 +67,20 @@ async def test_upload_validation_rejects_empty_file(client: AsyncClient):
     assert res.status_code == 400
     assert "Empty file" in res.json()["error"]
 
+
+
+@pytest.mark.asyncio
+async def test_upload_marks_failed_when_db_rejects_chunks(client: AsyncClient, monkeypatch):
+    # A chunk the database refuses (text is NOT NULL) used to leave the document stuck in "processing"
+    from app.services.chunker import ChunkOutput
+    from app.services.ingestion import get_ingestion_service
+
+    monkeypatch.setattr(
+        get_ingestion_service().chunker,
+        "chunk_document",
+        lambda parsed: [ChunkOutput(chunk_index=0, text=None, page_start=1, page_end=1)],
+    )
+    files = {"file": ("bad.txt", io.BytesIO(b"Some text"), "text/plain")}
+    res = await client.post("/api/v1/documents", files=files)
+    assert res.status_code == 201
+    assert res.json()["status"] == "failed"

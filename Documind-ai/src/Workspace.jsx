@@ -552,7 +552,8 @@ function App() {
             question,
             conversationId: convId,
           })
-          if (backendRes && backendRes.answer) {
+          // A server with no evidence (e.g. documents never uploaded) must not hide the local answer
+          if (backendRes?.answer && backendRes.evidence_count > 0) {
             assistantMsg = {
               id: backendRes.message_id || safeId(),
               sender: 'assistant',
