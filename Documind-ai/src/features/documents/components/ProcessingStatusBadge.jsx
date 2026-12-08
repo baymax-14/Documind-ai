@@ -1,4 +1,4 @@
-import { AlertCircle, CheckCircle2, Cloud, HardDrive, Loader2, RefreshCw } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Cloud, CloudUpload, HardDrive, Loader2, RefreshCw } from 'lucide-react'
 
 /**
  * Visual badge indicating document sync and backend processing status.
@@ -7,9 +7,10 @@ import { AlertCircle, CheckCircle2, Cloud, HardDrive, Loader2, RefreshCw } from 
  * @param {'local_only' | 'pending' | 'uploading' | 'processing' | 'synced' | 'failed'} props.status
  * @param {string} [props.error] - Error message if failed.
  * @param {() => void} [props.onRetry] - Retry callback for failed sync.
+ * @param {() => void} [props.onSend] - Uploads a local document; shown only when given (a server is connected).
  * @param {string} [props.className]
  */
-export default function ProcessingStatusBadge({ status, error, onRetry, className = '' }) {
+export default function ProcessingStatusBadge({ status, error, onRetry, onSend, className = '' }) {
   if (!status || status === 'local_only') {
     return (
       <span
@@ -18,6 +19,20 @@ export default function ProcessingStatusBadge({ status, error, onRetry, classNam
       >
         <HardDrive size={11} aria-hidden="true" />
         <span>Local</span>
+        {onSend && (
+          <button
+            type="button"
+            className="badge-send-btn"
+            onClick={(e) => {
+              e.stopPropagation()
+              onSend()
+            }}
+            title="Upload this document to the connected DocuMind server"
+          >
+            <CloudUpload size={10} aria-hidden="true" />
+            <span>Send to server</span>
+          </button>
+        )}
       </span>
     )
   }
@@ -26,7 +41,7 @@ export default function ProcessingStatusBadge({ status, error, onRetry, classNam
     return (
       <span
         className={`processing-badge badge-pending ${className}`}
-        title="Queued for backend sync when connection is active."
+        title="Queued to upload to the connected server."
       >
         <Loader2 size={11} className="spin-icon" aria-hidden="true" />
         <span>Sync queued</span>

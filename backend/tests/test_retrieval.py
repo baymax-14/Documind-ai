@@ -173,3 +173,31 @@ def test_fallback_reranker_matches_whole_words():
     # "in" is a stop word and "interact" must not count as a hit for it
     assert unrelated == 0.0
     assert related > 0.5
+
+
+@pytest.mark.asyncio
+async def test_rebuild_index_from_db_restores_search_after_restart(db_session, monkeypatch):
+    from app.models.chunk import DocumentChunk
+    from app.models.document import Document, DocumentStatus
+    import app.services.retrieval as retrieval
+
+    owner = uuid.uuid4()
+    ready = Document(owner_id=owner, filename="ready.txt", mime_type="text/plain", size_bytes=1,
+                     storage_key="k1", checksum="c", status=DocumentStatus.READY)
+    deleted = Document(owner_id=owner, filename="gone.txt", mime_type="text/plain", size_bytes=1,
+                       storage_key="k2", checksum="c", status=DocumentStatus.DELETED)
+    db_session.add_all([ready, deleted])
+    await db_session.flush()
+    db_session.add_all([
+        DocumentChunk(document_id=ready.id, chunk_index=0, text="Photosynthesis converts sunlight into sugar.", extra_metadata={}),
+        DocumentChunk(document_id=deleted.id, chunk_index=0, text="Photosynthesis secret from a deleted file.", extra_metadata={}),
+    ])
+    await db_session.flush()
+
+    # A fresh service is what a restarted process starts with: empty in-memory indexes
+    monkeypatch.setattr(retrieval, "_retrieval_service", RetrievalService())
+    assert retrieval.get_retrieval_service().hybrid_search("photosynthesis sunlight", owner_id=owner) == []
+
+    assert await retrieval.rebuild_index_from_db(db_session) >= 1  # other tests share this database
+    hits = retrieval.get_retrieval_service().hybrid_search("photosynthesis sunlight", owner_id=owner)
+    assert [h.document_name for h in hits] == ["ready.txt"]

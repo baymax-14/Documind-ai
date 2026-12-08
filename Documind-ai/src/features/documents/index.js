@@ -16,6 +16,7 @@ export { default as SearchResultsView } from './components/SearchResultsView.jsx
 export { default as StorageHardwareModal } from './components/StorageHardwareModal.jsx'
 export { default as ProcessingStatusBadge } from './components/ProcessingStatusBadge.jsx'
 export { SEED_DOCS } from './data/seedDocs.js'
+export { getDocumentFile } from './services/storage.js'
 export { createConnectionManager } from './services/connectionManager.js'
 export { saveConversation, listConversations } from './services/conversationStore.js'
 export { createTokenBudgetTracker } from './services/tokenGovernance.js'

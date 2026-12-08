@@ -59,6 +59,7 @@ import {
   listConversations,
   askBackendQuestion,
   uploadDocumentToBackend,
+  getDocumentFile,
   ProcessingStatusBadge,
   createTokenBudgetTracker,
 } from './features/documents/index.js'
@@ -233,13 +234,29 @@ function App() {
   useEffect(() => {
     const syncMgr = createSyncManager({
       uploadFn: async (_docId, file) => {
-        return await uploadDocumentToBackend(file)
+        const result = await uploadDocumentToBackend(file)
+        // The server answers 201 even when it could not read the file; treat that as a failed sync
+        if (result?.status === 'failed') throw new Error('The server could not process this document.')
+        return result
       },
       onChange: (statuses) => setSyncStatuses(statuses),
     })
     syncManagerRef.current = syncMgr
     return () => syncMgr.reset()
   }, [])
+
+  // Upload one saved document, only on the user's click (the app promises nothing leaves otherwise).
+  // shortcut: sync status lives in memory, so after a reload the badge shows Local again and a
+  // second click uploads a duplicate; persist the server id on the document record if that matters.
+  async function sendDocToServer(doc) {
+    // The original PDF keeps page numbers for citations; other types go as their extracted text.
+    const original = doc.hasOriginal ? await getDocumentFile(doc.id) : null
+    const file = original
+      ? new File([original], doc.name, { type: 'application/pdf' })
+      : new File([doc.text || (doc.chunks || []).map((c) => c.text).join('\n\n')], `${doc.name.replace(/\.[^.]+$/, '')}.txt`, { type: 'text/plain' })
+    syncManagerRef.current?.enqueue(doc.id, file)
+    syncManagerRef.current?.processQueue(connectionInfo.state === 'connected')
+  }
 
   // Process sync queue when backend connects
   useEffect(() => {
@@ -876,7 +893,7 @@ function App() {
               </a>
               <div className="mobile-menu-note">
                 <strong>Local-first storage</strong>
-                <span>Documents are saved in this browser. Nothing leaves your device.</span>
+                <span>Documents are saved in this browser. Nothing leaves your device unless you send it to a connected server.</span>
               </div>
             </nav>
           )}
@@ -1012,7 +1029,7 @@ function App() {
                   <Info size={17} aria-hidden="true" />
                 </span>
                 <p>
-                  <strong>Stored in this browser</strong> Text is read on this device. Saved documents stay in this browser across visits and are never sent to a server.
+                  <strong>Stored in this browser</strong> Text is read on this device. Saved documents stay in this browser across visits and are only sent to a server when you choose Send to server.
                 </p>
               </div>
             )}
@@ -1443,7 +1460,11 @@ function App() {
                           <ProcessingStatusBadge
                             status={syncStatuses.get(doc.id)?.status || 'local_only'}
                             error={syncStatuses.get(doc.id)?.error}
-                            onRetry={() => syncManagerRef.current?.retry(doc.id)}
+                            onRetry={() => {
+                              syncManagerRef.current?.retry(doc.id)
+                              syncManagerRef.current?.processQueue(connectionInfo.state === 'connected')
+                            }}
+                            onSend={connectionInfo.state === 'connected' ? () => sendDocToServer(doc) : undefined}
                           />
                         )}
 

@@ -3134,6 +3134,27 @@ button:disabled {
   transform: rotate(45deg);
 }
 
+.badge-send-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 4px;
+  padding: 0 4px;
+  border: 1px solid var(--ink);
+  background: var(--paper);
+  color: inherit;
+  font: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+}
+
+.badge-send-btn:hover,
+.badge-send-btn:focus-visible {
+  background: var(--ink);
+  color: var(--surface);
+}
+
 .doc-ask-btn {
   background: var(--mint);
   font-weight: 700;

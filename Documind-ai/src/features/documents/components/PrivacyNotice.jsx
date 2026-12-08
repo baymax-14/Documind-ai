@@ -17,7 +17,7 @@ function PrivacyNotice({ onAccept }) {
         <ul className="privacy-points">
           <li>
             <Info size={15} aria-hidden="true" />
-            <span>Chosen files are <strong>read entirely in this browser</strong>. No file bytes, extracted text, or query prompts ever leave your device.</span>
+            <span>Chosen files are <strong>read entirely in this browser</strong>. No file bytes, extracted text, or query prompts leave your device unless you choose to send them to a connected DocuMind server.</span>
           </li>
           <li>
             <Info size={15} aria-hidden="true" />

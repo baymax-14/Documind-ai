@@ -26,6 +26,16 @@ async def lifespan(app: FastAPI):
         except Exception as exc:  # never block the API on this
             logger.warning(f"Re-embedding stale vectors failed: {exc}")
 
+    # Keyword search lives in memory, so refill it from Postgres before serving.
+    try:
+        from app.db.session import AsyncSessionLocal
+        from app.services.retrieval import rebuild_index_from_db
+        async with AsyncSessionLocal() as db:
+            count = await rebuild_index_from_db(db)
+        logger.info(f"Search index rebuilt from database: {count} chunks.")
+    except Exception as exc:  # a missing database must not stop the API from starting
+        logger.warning(f"Rebuilding the search index failed: {exc}")
+
     reembed_task = asyncio.create_task(_reembed_stale())
     yield
     reembed_task.cancel()

@@ -304,8 +304,13 @@ class RetrievalService:
         section: Optional[str] = None,
         offsets: Optional[str] = None,
         bounding_box: Optional[Dict[str, float]] = None,
+        persist: bool = True,
     ) -> None:
-        """Indexes a chunk into dense vector space and BM25 index."""
+        """Indexes a chunk into dense vector space and BM25 index.
+
+        persist=False only fills the in-memory indexes (used when reloading chunks
+        that Qdrant already holds).
+        """
         vector = self.embedding_service.embed_text(text)
         indexed = IndexedChunk(
             chunk_id=chunk_id,
@@ -325,7 +330,7 @@ class RetrievalService:
         self.bm25_index.add_document(chunk_id, text)
 
         # Upsert point to Qdrant when available
-        q_client = self._get_qdrant_client()
+        q_client = self._get_qdrant_client() if persist else None
         if q_client:
             try:
                 from qdrant_client.http import models as qmodels
@@ -606,6 +611,48 @@ class RetrievalService:
             )
 
         return results
+
+
+async def rebuild_index_from_db(db) -> int:
+    """Reloads every live document's chunks into the in-memory indexes; returns the count.
+
+    The BM25 index and chunk cache live only in process memory, so without this a
+    restart leaves keyword search empty until each document is reprocessed.
+    """
+    import asyncio
+    from sqlalchemy import select
+    from app.models.chunk import DocumentChunk
+    from app.models.document import Document, DocumentStatus
+
+    result = await db.execute(
+        select(DocumentChunk, Document.owner_id, Document.filename)
+        .join(Document, DocumentChunk.document_id == Document.id)
+        .where(Document.status == DocumentStatus.READY)
+    )
+    rows = result.all()
+    service = get_retrieval_service()
+
+    def _index() -> None:
+        for chunk, owner_id, filename in rows:
+            service.index_chunk(
+                chunk_id=chunk.id,
+                document_id=chunk.document_id,
+                owner_id=owner_id,
+                document_name=filename,
+                chunk_index=chunk.chunk_index,
+                text=chunk.text,
+                page_start=chunk.page_start,
+                page_end=chunk.page_end,
+                section=chunk.section,
+                offsets=chunk.offsets,
+                bounding_box=(chunk.extra_metadata or {}).get("bounding_box"),
+                persist=False,
+            )
+
+    # shortcut: loads every chunk into memory before serving; fine for thousands of
+    # documents, move to a persistent keyword index (e.g. Postgres full-text) beyond that.
+    await asyncio.to_thread(_index)
+    return len(rows)
 
 
 # Global singleton instance

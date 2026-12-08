@@ -130,7 +130,7 @@ function StorageHardwareModal({
               </div>
 
                 <p className="diag-desc">
-                Documents you save are kept in this browser's database (IndexedDB) on this device. They are not uploaded anywhere.
+                Documents you save are kept in this browser's database (IndexedDB) on this device. They are uploaded only when you choose Send to server on a document.
               </p>
 
               {storedCount > 0 && (
@@ -254,7 +254,7 @@ function StorageHardwareModal({
           <div className="diag-privacy-seal">
             <div className="seal-text">
               <h4>What leaves this device</h4>
-              <p>Documents and questions stay in this browser unless you send a question to a connected server. Only model files are downloaded, and only when you turn them on.</p>
+              <p>Documents and questions stay in this browser unless you send them to a connected server: a document uploads only when you click Send to server, and a question asks first. Only model files are downloaded, and only when you turn them on.</p>
             </div>
           </div>
         </div>
