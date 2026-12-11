@@ -578,7 +578,60 @@ function WorkspacePreview({ introDone, onStepChange, checks }) {
   )
 }
 
+// A ledger stamp links to its proof row. Once the smooth scroll lands there, the row's
+// stamp presses down like the one that was clicked, so the jump reads as one motion.
+// Hide the :target tint and the stamp while the page scrolls, so they appear only on arrival.
+function hideProofArrival(row) {
+  gsap.set(row, { backgroundColor: 'transparent' })
+  if (!prefersReducedMotion()) gsap.set(row.querySelector('.proof-stamp'), { opacity: 0 })
+}
+
+function playProofArrival(row) {
+  gsap.set(row, { clearProps: 'backgroundColor' })
+  if (prefersReducedMotion()) {
+    gsap.from(row, { backgroundColor: 'transparent', duration: 0.15, ease: 'power1.out', clearProps: 'backgroundColor' })
+    return
+  }
+  gsap.from(row, { backgroundColor: 'transparent', duration: 0.4, ease: 'power1.out', clearProps: 'backgroundColor' })
+  gsap.fromTo(row.querySelector('.proof-stamp'), { scale: 1.4, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.3, ease: EASE_PRESS, clearProps: 'transform,opacity' })
+}
+
+function useProofArrival() {
+  useEffect(() => {
+    let cancel = () => {}
+    function onHashChange() {
+      cancel()
+      const row = document.getElementById(window.location.hash.slice(1))
+      if (!row?.classList.contains('proof-row')) return
+      // A CSS :target animation would start on the click and finish before the scroll arrives.
+      const margin = parseFloat(getComputedStyle(row).scrollMarginTop) || 0
+      const settled = Math.abs(row.getBoundingClientRect().top - margin) < 2
+      let done = false
+      hideProofArrival(row)
+      const play = () => {
+        if (done) return
+        done = true
+        cancel()
+        playProofArrival(row)
+      }
+      // The timer also covers browsers without scrollend and scrolls cut short by the page end.
+      const timer = setTimeout(play, settled ? 0 : 'onscrollend' in window ? 3000 : 700)
+      window.addEventListener('scrollend', play, { once: true })
+      cancel = () => {
+        clearTimeout(timer)
+        window.removeEventListener('scrollend', play)
+      }
+    }
+    window.addEventListener('hashchange', onHashChange)
+    return () => {
+      window.removeEventListener('hashchange', onHashChange)
+      cancel()
+    }
+  }, [])
+}
+
 function ProofLedger() {
+  useProofArrival()
   return (
     <section className="proof-section" id="features" aria-labelledby="features-heading">
       <div className="section-intro numbered">
